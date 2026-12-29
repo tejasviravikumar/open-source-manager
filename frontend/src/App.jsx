@@ -126,7 +126,7 @@ export default function Workspace({ user, onExit, onReset }) {
     const [unread, setUnread] = useState(true);
     const [loading, setLoading] = useState(true);
     const [repoName, setRepoName] = useState('');
-    const history = (dashboard?.monthly || []).slice(-12).map(item => item.tracked + item.completed);
+    const history = (dashboard?.monthly || []).slice(-12).map(item => item.tracked + item.completed + (item.merged || 0));
     const initialSyncStarted = useRef(false);
     const reload = async () => {
         const [repoLists, issueData, pullData, dash] = await Promise.all([api.repos(), api.issues(), api.pulls(), api.dashboard()]);
