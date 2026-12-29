@@ -65,3 +65,35 @@ CREATE TABLE IF NOT EXISTS webhook_deliveries (
     delivery_id VARCHAR(64) PRIMARY KEY,
     received_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS issues (
+    repository_id BIGINT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+    number INT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    state VARCHAR(10) NOT NULL,
+    author VARCHAR(100),
+    labels TEXT[] NOT NULL,
+    assignees TEXT[] NOT NULL,
+    html_url TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (repository_id, number)
+);
+CREATE INDEX IF NOT EXISTS issues_updated ON issues (repository_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS issue_sync (
+    repository_id BIGINT PRIMARY KEY REFERENCES repositories(id) ON DELETE CASCADE,
+    synced_until TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS contributions (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    repository_id BIGINT NOT NULL,
+    number INT NOT NULL,
+    status VARCHAR(20) NOT NULL
+        CHECK (status IN ('PLANNED','IN_PROGRESS','PR_OPEN','COMPLETED','ABANDONED')),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, repository_id, number),
+    FOREIGN KEY (repository_id, number) REFERENCES issues ON DELETE CASCADE
+);

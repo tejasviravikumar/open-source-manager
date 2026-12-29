@@ -61,6 +61,11 @@ public class GithubClient {
                 .header("Authorization", "Bearer " + token).retrieve().body(type));
     }
 
+    public <T> org.springframework.http.ResponseEntity<T> page(String token, String url, Class<T> type) {
+        return call(() -> http.get().uri(java.net.URI.create(url))
+                .header("Authorization", "Bearer " + token).retrieve().toEntity(type));
+    }
+
     /** Reads every page of a wrapped list response. */
     public <W, T> List<T> all(String token, String path, Class<W> type, Function<W, List<T>> items) {
         List<T> result = new ArrayList<>();

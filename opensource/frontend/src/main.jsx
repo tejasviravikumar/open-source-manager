@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import Issues from './Issues.jsx';
 
 async function api(path, method = 'GET', body) {
   const headers = {};
@@ -19,6 +20,7 @@ async function api(path, method = 'GET', body) {
 function App() {
   const [data, setData] = useState({ installations: [], authorized: [], tracked: [] });
   const [name, setName] = useState('');
+  const [tab, setTab] = useState('repos');
   const [message, setMessage] = useState('Loading…');
 
   async function load() {
@@ -52,6 +54,10 @@ function App() {
   return (
     <main>
       <h1>ContribFlow</h1>
+      <nav>{[['repos', 'Repositories'], ['issues', 'Issues'], ['mine', 'My issues']].map(([k, t]) =>
+        <button key={k} onClick={() => setTab(k)}>{t}</button>)}</nav>
+      {tab !== 'repos' && <Issues key={tab} api={api} repos={data.tracked} mine={tab === 'mine'} />}
+      <div hidden={tab !== 'repos'}>
       <p>
         <a href="/oauth2/authorization/github">Sign in</a> ·{' '}
         <a href="/api/github/install">Connect GitHub App</a> ·{' '}
@@ -97,6 +103,7 @@ function App() {
           </li>
         ))}
       </ul>
+      </div>
     </main>
   );
 }
