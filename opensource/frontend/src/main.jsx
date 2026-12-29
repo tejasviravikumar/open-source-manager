@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Issues from './Issues.jsx';
 import Pulls from './Pulls.jsx';
+import Sync from './Sync.jsx';
+import Dashboard from './Dashboard.jsx';
 
 async function api(path, method = 'GET', body) {
   const headers = {};
@@ -21,7 +23,9 @@ async function api(path, method = 'GET', body) {
 function App() {
   const [data, setData] = useState({ installations: [], authorized: [], tracked: [] });
   const [name, setName] = useState('');
-  const [tab, setTab] = useState('repos');
+  const [tab, setTab] = useState('home');
+  const [filter, setFilter] = useState({});
+  const [version, setVersion] = useState(0);
   const [message, setMessage] = useState('Loading…');
 
   async function load() {
@@ -49,16 +53,19 @@ function App() {
   }, []);
 
   const trackedIds = new Set(data.tracked.map((repo) => repo.id));
+  const open = (nextTab, nextFilter = {}) => { setFilter(nextFilter); setTab(nextTab); };
   const track = (fullName) => run(() => api('/api/repositories/tracked', 'POST', { fullName }));
   const untrack = (id) => run(() => api(`/api/repositories/tracked/${id}`, 'DELETE'));
 
   return (
     <main>
       <h1>ContribFlow</h1>
-      <nav>{[['repos', 'Repositories'], ['issues', 'Issues'], ['mine', 'My issues'], ['pulls', 'Pull requests']].map(([k, t]) =>
-        <button key={k} onClick={() => setTab(k)}>{t}</button>)}</nav>
-      {(tab === 'issues' || tab === 'mine') && <Issues key={tab} api={api} repos={data.tracked} mine={tab === 'mine'} />}
-      {tab === 'pulls' && <Pulls api={api} repos={data.tracked} />}
+      <nav>{[['home', 'Dashboard'], ['repos', 'Repositories'], ['issues', 'Issues'], ['mine', 'My issues'], ['pulls', 'Pull requests']].map(([k, t]) =>
+        <button key={k} onClick={() => open(k)}>{t}</button>)}</nav>
+      {tab === 'home' && <Dashboard key={version} api={api} open={open} />}
+      <Sync api={api} onSynced={() => setVersion(v => v + 1)} />
+      {(tab === 'issues' || tab === 'mine') && <Issues key={tab + version + JSON.stringify(filter)} api={api} repos={data.tracked} mine={tab === 'mine'} {...filter} />}
+      {tab === 'pulls' && <Pulls key={version} api={api} repos={data.tracked} />}
       <div hidden={tab !== 'repos'}>
       <p>
         <a href="/oauth2/authorization/github">Sign in</a> ·{' '}

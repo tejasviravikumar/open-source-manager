@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 const STATUSES = ['PLANNED', 'IN_PROGRESS', 'PR_OPEN', 'COMPLETED', 'ABANDONED'];
 
-export default function Issues({ api, repos, mine }) {
-  const [filters, setFilters] = useState({ repositoryId: 0, q: '', label: '', assignee: '', state: mine ? 'all' : 'open' });
+export default function Issues({ api, repos, mine, status = '', repo = 0 }) {
+  const [filters, setFilters] = useState({ repositoryId: repo, q: '', label: '', assignee: '', status, state: mine ? 'all' : 'open' });
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -43,11 +43,15 @@ export default function Issues({ api, repos, mine }) {
     <section>
       <h2>{mine ? 'My issues' : 'Discover issues'}</h2>
       <form onSubmit={search}>
-        <select name="repositoryId"><option value="0">All repositories</option>
+        <select name="repositoryId" defaultValue={repo}><option value="0">All repositories</option>
           {repos.map(r => <option key={r.id} value={r.id}>{r.full_name}</option>)}</select>
         <input name="q" placeholder="Search" />
         <input name="label" placeholder="Label" />
         <input name="assignee" placeholder="Assignee" />
+        <select name="status" defaultValue={filters.status}>
+          <option value="">Any contribution status</option>
+          {STATUSES.map(s => <option key={s}>{s}</option>)}
+        </select>
         <select name="state" defaultValue={filters.state}>
           <option>open</option><option>closed</option><option>all</option></select>
         <button>Apply</button>

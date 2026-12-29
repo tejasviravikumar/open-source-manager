@@ -2,6 +2,7 @@ package com.contribflow.github.controller;
 
 import com.contribflow.github.client.GithubClient.Installation;
 import com.contribflow.github.service.InstallationTokens;
+import com.contribflow.sync.service.SyncService;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -32,13 +33,15 @@ public class WebhookController {
     private final JdbcClient db;
     private final ObjectMapper json;
     private final InstallationTokens tokens;
+    private final SyncService sync;
     private final String secret;
 
-    public WebhookController(JdbcClient db, ObjectMapper json, InstallationTokens tokens,
+    public WebhookController(JdbcClient db, ObjectMapper json, InstallationTokens tokens, SyncService sync,
                              @Value("${app.github.webhook-secret:}") String secret) {
         this.db = db;
         this.json = json;
         this.tokens = tokens;
+        this.sync = sync;
         this.secret = secret;
     }
 
@@ -65,6 +68,7 @@ public class WebhookController {
             return;
         }
         if (!event.equals("installation") && !event.equals("installation_repositories")) {
+            sync.onEvent(event, json.readValue(body, SyncService.Event.class));
             return;
         }
 

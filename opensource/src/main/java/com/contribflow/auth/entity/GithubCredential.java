@@ -94,4 +94,8 @@ public class GithubCredential {
     public byte[] getRefreshTokenEnc() {
         return refreshTokenEnc;
     }
+
+    public Instant getAccessExpiresAt() {
+        return accessExpiresAt;
+    }
 }

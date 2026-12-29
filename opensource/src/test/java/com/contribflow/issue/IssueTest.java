@@ -55,7 +55,7 @@ class IssueTest {
 
     @Test
     void syncsSearchesAndTracks() throws Exception {
-        db.sql("INSERT INTO repositories VALUES (?, 'o/r', false, 'https://github.com/o/r')")
+        db.sql("INSERT INTO repositories(id, full_name, is_private, html_url) VALUES (?, 'o/r', false, 'https://github.com/o/r')")
                 .param(REPO).update();
         user(900_000_011L);
         user(900_000_012L);

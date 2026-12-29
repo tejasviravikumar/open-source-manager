@@ -1,12 +1,11 @@
 package com.contribflow.github.controller;
 
-import com.contribflow.auth.repository.GithubCredentialRepository;
 import com.contribflow.github.client.GithubClient;
 import com.contribflow.github.client.GithubClient.Installation;
 import com.contribflow.github.client.GithubClient.Installations;
 import com.contribflow.github.client.GithubClient.Repo;
 import com.contribflow.github.client.GithubClient.Repos;
-import com.contribflow.security.TokenEncryptor;
+import com.contribflow.sync.service.UserTokens;
 import com.contribflow.user.repository.UserRepository;
 import jakarta.servlet.http.HttpSession;
 import java.net.URI;
@@ -38,20 +37,17 @@ public class GithubController {
 
     private final GithubClient github;
     private final UserRepository users;
-    private final GithubCredentialRepository credentials;
-    private final TokenEncryptor encryptor;
+    private final UserTokens userTokens;
     private final JdbcClient db;
     private final TransactionTemplate tx;
     private final String slug;
 
-    public GithubController(GithubClient github, UserRepository users,
-                            GithubCredentialRepository credentials, TokenEncryptor encryptor,
+    public GithubController(GithubClient github, UserRepository users, UserTokens userTokens,
                             JdbcClient db, TransactionTemplate tx,
                             @Value("${app.github.slug}") String slug) {
         this.github = github;
         this.users = users;
-        this.credentials = credentials;
-        this.encryptor = encryptor;
+        this.userTokens = userTokens;
         this.db = db;
         this.tx = tx;
         this.slug = slug;
@@ -193,10 +189,12 @@ public class GithubController {
 
     private void save(Repo repo) {
         db.sql("""
-                INSERT INTO repositories VALUES (?, ?, ?, ?)
+                INSERT INTO repositories(id, full_name, is_private, html_url) VALUES (?, ?, ?, ?)
                 ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name,
                     is_private = EXCLUDED.is_private, html_url = EXCLUDED.html_url""")
                 .params(repo.id(), repo.full_name(), repo.isPrivate(), repo.html_url()).update();
+        db.sql("UPDATE repositories SET description = ? WHERE id = ?")
+                .params(repo.description(), repo.id()).update();
     }
 
     private long userId(OAuth2User principal) {
@@ -206,9 +204,7 @@ public class GithubController {
     }
 
     private String userToken(long userId) {
-        var credential = credentials.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        return encryptor.decrypt(credential.getAccessTokenEnc(), userId + ":access");
+        return userTokens.get(userId);
     }
 
     private static ResponseEntity<Void> redirect(String url) {

@@ -49,18 +49,7 @@ public class IssueController {
         this.encryptor = encryptor;
     }
 
-    @PostMapping("/issues/sync")
-    public Map<String, Object> sync(@AuthenticationPrincipal OAuth2User principal,
-                                    @RequestParam long repositoryId) {
-        long user = userId(principal);
-        String repo = db.sql("SELECT r.full_name FROM repositories r JOIN tracked_repositories t "
-                        + "ON t.repository_id = r.id WHERE t.user_id = :user AND r.id = :id AND " + VISIBLE)
-                .param("user", user).param("id", repositoryId).query(String.class).optional()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var credential = credentials.findById(user)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        String token = encryptor.decrypt(credential.getAccessTokenEnc(), user + ":access");
-
+    public Map<String, Object> syncRepository(long repositoryId, String repo, String token) {
         Instant started = Instant.now();
         var since = db.sql("SELECT synced_until::text FROM issue_sync WHERE repository_id = ?")
                 .param(repositoryId).query(String.class).optional();
@@ -107,6 +96,7 @@ public class IssueController {
                          @RequestParam(defaultValue = "") String q,
                          @RequestParam(defaultValue = "") String label,
                          @RequestParam(defaultValue = "") String assignee,
+                         @RequestParam(defaultValue = "") String status,
                          @RequestParam(defaultValue = "open") String state,
                          @RequestParam(defaultValue = "false") boolean mine,
                          @RequestParam(defaultValue = "1") int page,
@@ -127,13 +117,14 @@ public class IssueController {
                       AND (:state = 'all' OR i.state = :state)
                       AND (:label = '' OR :label = ANY(i.labels))
                       AND (:assignee = '' OR :assignee = ANY(i.assignees))
+                      AND (:status = '' OR c.status = :status)
                       AND (:q = '' OR strpos(lower(i.title || ' ' || i.body), lower(:q)) > 0))
                 SELECT json_build_object('total', (SELECT count(*) FROM m), 'items', COALESCE(
                     (SELECT json_agg(p) FROM (SELECT * FROM m ORDER BY updated_at DESC, repository_id, number
                      LIMIT :size OFFSET :offset) p), '[]'::json))::text""".formatted(VISIBLE))
                 .param("user", userId(principal)).param("mine", mine).param("repo", repositoryId)
                 .param("number", number).param("state", state).param("label", label)
-                .param("assignee", assignee).param("q", q).param("size", size)
+                .param("assignee", assignee).param("status", status).param("q", q).param("size", size)
                 .param("offset", (page - 1L) * size).query(String.class).single();
     }
 

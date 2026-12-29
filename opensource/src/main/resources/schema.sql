@@ -136,3 +136,86 @@ CREATE TABLE IF NOT EXISTS pr_issues (
     PRIMARY KEY (repository_id, pr_number, issue_number),
     FOREIGN KEY (repository_id, pr_number) REFERENCES pull_requests ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS sync_state (
+    repository_id BIGINT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+    job VARCHAR(10) NOT NULL,
+    status VARCHAR(15) NOT NULL DEFAULT 'IDLE',
+    dirty BOOLEAN NOT NULL DEFAULT false,
+    attempts INT NOT NULL DEFAULT 0,
+    locked_until TIMESTAMPTZ,
+    next_run_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_success_at TIMESTAMPTZ,
+    error VARCHAR(300),
+    PRIMARY KEY (repository_id, job)
+);
+
+CREATE TABLE IF NOT EXISTS issue_comments (
+    id BIGINT PRIMARY KEY,
+    repository_id BIGINT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+    number INT NOT NULL,
+    author VARCHAR(100),
+    body TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+ALTER TABLE repositories ADD COLUMN IF NOT EXISTS description TEXT;
+
+CREATE TABLE IF NOT EXISTS activity (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
+    repository_id BIGINT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+    number INT NOT NULL,
+    kind VARCHAR(20) NOT NULL,
+    detail VARCHAR(20),
+    at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS activity_repo ON activity (repository_id, number);
+
+CREATE OR REPLACE FUNCTION log_contribution() RETURNS trigger LANGUAGE plpgsql AS '
+BEGIN
+  IF TG_OP = ''INSERT'' THEN
+    INSERT INTO activity(user_id, repository_id, number, kind, detail)
+    VALUES (NEW.user_id, NEW.repository_id, NEW.number, ''TRACKED'', NEW.status);
+  ELSIF OLD.status <> NEW.status THEN
+    INSERT INTO activity(user_id, repository_id, number, kind, detail)
+    VALUES (NEW.user_id, NEW.repository_id, NEW.number, ''STATUS'', NEW.status);
+  END IF;
+  RETURN NEW;
+END;';
+CREATE OR REPLACE TRIGGER contribution_log AFTER INSERT OR UPDATE ON contributions
+    FOR EACH ROW EXECUTE FUNCTION log_contribution();
+
+CREATE OR REPLACE FUNCTION log_pull() RETURNS trigger LANGUAGE plpgsql AS '
+BEGIN
+  IF TG_OP = ''INSERT'' THEN
+    INSERT INTO activity(repository_id, number, kind, at)
+    VALUES (NEW.repository_id, NEW.number, ''PR_OPENED'', NEW.created_at);
+    IF NEW.state <> ''OPEN'' THEN
+      INSERT INTO activity(repository_id, number, kind, at)
+      VALUES (NEW.repository_id, NEW.number, ''PR_'' || NEW.state, NEW.updated_at);
+    END IF;
+  ELSIF OLD.state <> NEW.state THEN
+    INSERT INTO activity(repository_id, number, kind, at)
+    VALUES (NEW.repository_id, NEW.number, ''PR_'' || NEW.state, NEW.updated_at);
+  END IF;
+  IF NEW.ci_status IN (''SUCCESS'', ''FAILURE'', ''CANCELLED'') AND NEW.ci_status IS DISTINCT FROM
+      (SELECT detail FROM activity WHERE repository_id = NEW.repository_id AND number = NEW.number
+       AND kind = ''CI'' ORDER BY id DESC LIMIT 1) THEN
+    INSERT INTO activity(repository_id, number, kind, detail)
+    VALUES (NEW.repository_id, NEW.number, ''CI'', NEW.ci_status);
+  END IF;
+  RETURN NEW;
+END;';
+CREATE OR REPLACE TRIGGER pull_log AFTER INSERT OR UPDATE ON pull_requests
+    FOR EACH ROW EXECUTE FUNCTION log_pull();
+
+INSERT INTO activity(user_id, repository_id, number, kind, detail, at)
+SELECT user_id, repository_id, number, 'TRACKED', status, updated_at FROM contributions c
+WHERE NOT EXISTS (SELECT 1 FROM activity a WHERE a.user_id = c.user_id
+    AND a.repository_id = c.repository_id AND a.number = c.number);
+INSERT INTO activity(repository_id, number, kind, at)
+SELECT p.repository_id, p.number, v.kind, v.at FROM pull_requests p
+CROSS JOIN LATERAL (VALUES ('PR_OPENED', p.created_at), ('PR_' || p.state, p.updated_at)) v(kind, at)
+WHERE v.kind <> 'PR_OPEN' AND NOT EXISTS (SELECT 1 FROM activity a
+    WHERE a.repository_id = p.repository_id AND a.number = p.number AND a.kind = 'PR_OPENED');

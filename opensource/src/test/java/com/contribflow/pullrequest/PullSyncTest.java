@@ -55,7 +55,7 @@ class PullSyncTest {
         long user = accounts.saveLogin(Map.of("id", GITHUB_USER, "login", "u"),
                 new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "t",
                         Instant.now(), Instant.now().plusSeconds(3600)), null).getId();
-        db.sql("INSERT INTO repositories VALUES (?, 'o/p', false, 'https://github.com/o/p')")
+        db.sql("INSERT INTO repositories(id, full_name, is_private, html_url) VALUES (?, 'o/p', false, 'https://github.com/o/p')")
                 .param(REPO).update();
         db.sql("INSERT INTO tracked_repositories(user_id, repository_id) VALUES (?, ?)")
                 .params(user, REPO).update();

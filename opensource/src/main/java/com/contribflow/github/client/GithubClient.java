@@ -34,7 +34,7 @@ public class GithubClient {
     }
 
     public record Repo(long id, String full_name, String html_url,
-                       @JsonProperty("private") boolean isPrivate) {
+                       @JsonProperty("private") boolean isPrivate, String description) {
     }
 
     public record Repos(List<Repo> repositories) {

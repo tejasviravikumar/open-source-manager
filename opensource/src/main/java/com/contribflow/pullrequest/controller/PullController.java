@@ -54,17 +54,7 @@ public class PullController {
         this.encryptor = encryptor;
     }
 
-    @PostMapping("/sync")
-    public Map<String, Integer> sync(@AuthenticationPrincipal OAuth2User principal,
-                                     @RequestParam long repositoryId) {
-        long user = userId(principal);
-        String repo = db.sql("SELECT r.full_name FROM repositories r JOIN tracked_repositories t "
-                        + "ON t.repository_id = r.id WHERE t.user_id = :user AND r.id = :id AND " + VISIBLE)
-                .param("user", user).param("id", repositoryId).query(String.class).optional()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        String token = encryptor.decrypt(credentials.findById(user)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED))
-                .getAccessTokenEnc(), user + ":access");
+    public Map<String, Integer> syncRepository(long repositoryId, String repo, String token) {
         String base = "/repos/" + repo;
 
         List<GhPull> pulls = new ArrayList<>(Arrays.asList(github.get(token, GhPull[].class,
@@ -77,6 +67,11 @@ public class PullController {
 
         List<Fetched> found = new ArrayList<>();
         for (GhPull p : pulls) {
+            String state = p.merged_at() != null ? "MERGED" : p.state().toUpperCase(Locale.ROOT);
+            if (db.sql("SELECT count(*) FROM pull_requests WHERE repository_id = ? AND number = ? "
+                            + "AND updated_at = CAST(? AS timestamptz) AND state = ? AND ci_status <> 'PENDING'")
+                    .params(repositoryId, p.number(), p.updated_at(), state).query(Long.class).single() > 0)
+                continue;
             found.add(new Fetched(p,
                     github.all(token, base + "/pulls/" + p.number() + "/reviews",
                             GhReview[].class, Arrays::asList),
