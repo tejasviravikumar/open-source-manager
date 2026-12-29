@@ -1,0 +1,14 @@
+# Local secrets
+.env
+*.pem
+*.key
+
+# Build output
+HELP.md
+target/
+node_modules/
+
+# IDE files
+.vscode/
+.idea/
+*.iml
