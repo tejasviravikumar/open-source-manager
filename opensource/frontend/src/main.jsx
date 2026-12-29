@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Issues from './Issues.jsx';
+import Pulls from './Pulls.jsx';
 
 async function api(path, method = 'GET', body) {
   const headers = {};
@@ -54,9 +55,10 @@ function App() {
   return (
     <main>
       <h1>ContribFlow</h1>
-      <nav>{[['repos', 'Repositories'], ['issues', 'Issues'], ['mine', 'My issues']].map(([k, t]) =>
+      <nav>{[['repos', 'Repositories'], ['issues', 'Issues'], ['mine', 'My issues'], ['pulls', 'Pull requests']].map(([k, t]) =>
         <button key={k} onClick={() => setTab(k)}>{t}</button>)}</nav>
-      {tab !== 'repos' && <Issues key={tab} api={api} repos={data.tracked} mine={tab === 'mine'} />}
+      {(tab === 'issues' || tab === 'mine') && <Issues key={tab} api={api} repos={data.tracked} mine={tab === 'mine'} />}
+      {tab === 'pulls' && <Pulls api={api} repos={data.tracked} />}
       <div hidden={tab !== 'repos'}>
       <p>
         <a href="/oauth2/authorization/github">Sign in</a> ·{' '}

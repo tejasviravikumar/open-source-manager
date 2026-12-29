@@ -97,3 +97,42 @@ CREATE TABLE IF NOT EXISTS contributions (
     PRIMARY KEY (user_id, repository_id, number),
     FOREIGN KEY (repository_id, number) REFERENCES issues ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS pull_requests (
+    repository_id BIGINT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+    number INT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    author VARCHAR(100),
+    author_id BIGINT,
+    state VARCHAR(10) NOT NULL CHECK (state IN ('OPEN','CLOSED','MERGED')),
+    draft BOOLEAN NOT NULL,
+    branch TEXT NOT NULL,
+    html_url TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    review_status VARCHAR(20) NOT NULL,
+    ci_status VARCHAR(20) NOT NULL,
+    PRIMARY KEY (repository_id, number)
+);
+
+CREATE TABLE IF NOT EXISTS pr_feedback (
+    kind VARCHAR(10) NOT NULL,
+    id BIGINT NOT NULL,
+    repository_id BIGINT NOT NULL,
+    pr_number INT NOT NULL,
+    author VARCHAR(100),
+    state VARCHAR(20),
+    body TEXT NOT NULL,
+    submitted_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (kind, id),
+    FOREIGN KEY (repository_id, pr_number) REFERENCES pull_requests ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS pr_issues (
+    repository_id BIGINT NOT NULL,
+    pr_number INT NOT NULL,
+    issue_number INT NOT NULL,
+    PRIMARY KEY (repository_id, pr_number, issue_number),
+    FOREIGN KEY (repository_id, pr_number) REFERENCES pull_requests ON DELETE CASCADE
+);
