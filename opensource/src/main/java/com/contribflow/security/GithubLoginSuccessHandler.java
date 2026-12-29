@@ -25,7 +25,7 @@ public class GithubLoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
 
     public GithubLoginSuccessHandler(OAuth2AuthorizedClientService authorizedClients,
                                      GithubAccountService accounts) {
-        super("/api/auth/me");
+        super("/");
         this.authorizedClients = authorizedClients;
         this.accounts = accounts;
     }

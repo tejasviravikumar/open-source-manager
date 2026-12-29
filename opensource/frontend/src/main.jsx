@@ -68,7 +68,8 @@ function App() {
       {tab === 'pulls' && <Pulls key={version} api={api} repos={data.tracked} />}
       <div hidden={tab !== 'repos'}>
       <p>
-        <a href="/oauth2/authorization/github">Sign in</a> ·{' '}
+        <a href="/oauth2/authorization/github">Sign in</a>{' '}
+        <button onClick={async () => { await api('/api/auth/logout', 'POST'); location.reload(); }}>Sign out</button>{' '} ·{' '}
         <a href="/api/github/install">Connect GitHub App</a> ·{' '}
         <button onClick={sync}>Refresh</button>
       </p>

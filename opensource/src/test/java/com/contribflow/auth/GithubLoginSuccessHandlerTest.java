@@ -37,7 +37,7 @@ class GithubLoginSuccessHandlerTest {
 
         verify(accounts).saveLogin(Map.of("id", 1), accessToken, null);
         verify(clients).removeAuthorizedClient("github", "1");
-        assertThat(response.getRedirectedUrl()).isEqualTo("/api/auth/me");
+        assertThat(response.getRedirectedUrl()).isEqualTo("/");
     }
 
     @Test

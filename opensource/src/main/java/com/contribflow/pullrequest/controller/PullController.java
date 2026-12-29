@@ -69,7 +69,8 @@ public class PullController {
         for (GhPull p : pulls) {
             String state = p.merged_at() != null ? "MERGED" : p.state().toUpperCase(Locale.ROOT);
             if (db.sql("SELECT count(*) FROM pull_requests WHERE repository_id = ? AND number = ? "
-                            + "AND updated_at = CAST(? AS timestamptz) AND state = ? AND ci_status <> 'PENDING'")
+                            + "AND updated_at = CAST(? AS timestamptz) AND state = ? "
+                            + "AND ci_status NOT IN ('PENDING', 'NONE')")
                     .params(repositoryId, p.number(), p.updated_at(), state).query(Long.class).single() > 0)
                 continue;
             found.add(new Fetched(p,

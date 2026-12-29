@@ -78,6 +78,9 @@ public class SyncService {
             String name = db.sql("SELECT full_name FROM repositories WHERE id = ?")
                     .param(repo).query(String.class).single();
             String accessToken = token != null ? token : backgroundToken(repo);
+            var info = github.get(accessToken, GithubClient.Repo.class, "/repos/" + name);
+            if (info != null) db.sql("UPDATE repositories SET is_private = ? WHERE id = ?")
+                    .params(info.isPrivate(), repo).update();
             switch (job) {
                 case "ISSUES" -> issues.syncRepository(repo, name, accessToken);
                 case "PULLS" -> pulls.syncRepository(repo, name, accessToken);

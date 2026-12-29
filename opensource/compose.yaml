@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: contrib
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+  app:
+    build: .
+    env_file: .env.prod
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/contrib
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD}
+      GITHUB_PRIVATE_KEY_PATH: /run/app.pem
+    volumes: ["./app-pkcs8.pem:/run/app.pem:ro"]
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      db: { condition: service_healthy }
+volumes:
+  pgdata:
