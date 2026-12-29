@@ -70,7 +70,13 @@ public class GithubController {
                                       @RequestParam(required = false) String state) {
         Object expected = session.getAttribute("installState");
         session.removeAttribute("installState");
-        if (!"update".equals(action) && (expected == null || !expected.equals(state))) {
+        // GitHub's installation setup redirect includes installation_id, but may
+        // omit the state supplied to /installations/new. If GitHub did return a
+        // state, still require an exact match. When it is absent, the installation
+        // is authenticated below by checking it against this user's installations.
+        boolean validState = expected != null && expected.equals(state);
+        boolean missingStateWithInstallation = state == null && id != null;
+        if (!"update".equals(action) && !validState && !missingStateWithInstallation) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid state");
         }
         // The URL's ID is untrusted: GitHub must list it for this user.
